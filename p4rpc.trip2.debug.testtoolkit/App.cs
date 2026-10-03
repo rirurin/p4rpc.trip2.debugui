@@ -80,7 +80,11 @@ public class App : GUIApp
     public float CallBlueprintTime;
     public readonly string AppId;
     public CallMethodError CalledBlueprintMethod = CallMethodError.CouldNotFindSkeletalMesh;
-    
+
+    internal IUObject? CurrentWorld { get; private set; }
+    internal IUObject? TestSpawnedActor { get; private set; }
+
+    private bool CheckSpawnActor;
     
     public override string Name => "UE Toolkit Unit Testing";
 
@@ -133,6 +137,15 @@ public class App : GUIApp
             }
             MemoryError = MemoryError.None;
             Context.UnrealMemory.Free(Heap);
+        }
+
+        Context.UnrealState.GetCurrentPlayWorld(out var currentWorld);
+        CurrentWorld = currentWorld;
+
+        if (!CheckSpawnActor && CurrentWorld != null)
+        {
+            TestSpawnedActor = Context.UnrealSpawning.SpawnActor<ADebugCameraController>("ActorSpawnTest", CurrentWorld);
+            CheckSpawnActor = true;
         }
 
         if (CallBlueprintTime <= 0 && CalledBlueprintMethod != CallMethodError.None)
@@ -237,6 +250,9 @@ public class App : GUIApp
     
     // Placeholder    
     private struct UStaticMesh {}
+    
+    // Placeholder    
+    private struct ADebugCameraController {}
 
     private bool TestStructExtension(nint sizeOf)
     {
@@ -283,11 +299,11 @@ public class App : GUIApp
         {
             AddScriptStructPassed = Context.UnrealClasses.CreateScriptStruct("AgePanelSection", 0x30,
             [
-                Context.UnrealClasses.CreateF32Param("X1", 0),
-                Context.UnrealClasses.CreateF32Param("X2", 4),
-                Context.UnrealClasses.CreateF32Param("Y1", 8),
-                Context.UnrealClasses.CreateF32Param("Y2", 0xc),
-                Context.UnrealClasses.CreateF32Param("Field28", 0x28)
+                Context.UnrealClasses.CreateF32Param("X1", 0)!,
+                Context.UnrealClasses.CreateF32Param("X2", 4)!,
+                Context.UnrealClasses.CreateF32Param("Y1", 8)!,
+                Context.UnrealClasses.CreateF32Param("Y2", 0xc)!,
+                Context.UnrealClasses.CreateF32Param("Field28", 0x28)!
             ], out _);
             CheckAddScriptStruct = true;
         }
@@ -392,6 +408,24 @@ public class CallMethodProcessEvent(WeakReference<App> owner) : UnitTest(owner)
         $"{owner.CalledBlueprintMethod.ToString()} (retry in {owner.CallBlueprintTime:F2} sec)" : "N/A";
 }
 
+public class GetCurrentWorld(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Get Current World";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.CurrentWorld != null;
+    protected override string Reason => "Could not get world";   
+}
+
+public class SpawnActorTest(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Spawn Actor";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.TestSpawnedActor != null 
+        && owner.TestSpawnedActor.NamePrivate.ToString() == "ActorSpawnTest"
+        && owner.TestSpawnedActor.ClassPrivate.NamePrivate.ToString() == "DebugCameraController"
+        ;
+    protected override string Reason => Owner.TryGetTarget(out var owner) && owner.CurrentWorld != null 
+        ? "Could not spawn actor" : "Could not get world";
+}
+
 public class AppWindow : GUIWindow<App>
 {
     public override string Title => "Unreal Toolkit Unit Tests";
@@ -404,6 +438,7 @@ public class AppWindow : GUIWindow<App>
         Tests.AddRange([
             new ObjectLogging(Owner), new MemoryTest(Owner), new StructExtensionTest(Owner),
             new AddPropertiesTest(Owner), new AddScriptStruct(Owner), new CallMethodProcessEvent(Owner),
+            new GetCurrentWorld(Owner), new SpawnActorTest(Owner)
         ]);
     }
     
