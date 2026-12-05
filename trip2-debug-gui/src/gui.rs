@@ -617,15 +617,6 @@ pub unsafe extern "C" fn set_imgui_context(
     unsafe { SET_IMGUI_CONTEXT.get().unwrap()(raw, alloc_fn, free_fn, user_data) };
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn get_deltatime() -> f32 {
-    GUI_STATE.lock().unwrap()
-        .as_ref().unwrap()
-        .imgui.as_ref().unwrap()
-        .io()
-        .delta_time
-}
-
 #[repr(C)]
 pub struct InteropState {
     windows: Array<WindowState>,

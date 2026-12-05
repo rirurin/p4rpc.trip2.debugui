@@ -6,6 +6,7 @@ using p4rpc.trip2.debugui.Interfaces;
 using riri.yamlscans.ReloadedII;
 using RyoTune.Reloaded;
 using SharedScans.Interfaces;
+using UE.Toolkit.Interfaces;
 using UnrealEssentials.Interfaces;
 
 namespace p4rpc.trip2.debugui;
@@ -36,8 +37,13 @@ public class Mod : ModBase, IExports
         Log.LogLevel = _configuration.LogLevel;
         YamlScans.Initialize(_modConfig, _modLoader);
 
-        _context = new(_modLoader, _hooks!, _modConfig, YamlScans.GetDependency<ISharedScans>(),
-            YamlScans.GetDependency<IUnrealEssentials>());
+        _context = new(
+            _modLoader, _hooks!, _modConfig, 
+            YamlScans.GetDependency<ISharedScans>(),
+            YamlScans.GetDependency<IUnrealEssentials>(),
+            YamlScans.GetDependency<IUnrealObjects>(),
+            YamlScans.GetDependency<IUnrealClasses>()
+        );
         Trip2DebugGui.Initialize(_context, _configuration);
         _guiState = new();
         _modLoader.AddOrReplaceController<IGUIState>(_owner, _guiState);
