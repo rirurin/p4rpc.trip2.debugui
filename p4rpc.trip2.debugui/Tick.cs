@@ -168,9 +168,6 @@ public class Tick
         GuiState = guiState;
         _UGameEngine_Tick = new(UGameEngine_TickImpl);
         if (SetTickOffset())
-        {
-            Log.Information($"Offset is 0x{TickOffset:x}");
             Context.UnrealObjects.OnObjectLoaded += OnObjectLoadedTest;
-        }
     }
 }

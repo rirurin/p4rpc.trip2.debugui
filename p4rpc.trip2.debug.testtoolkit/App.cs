@@ -73,7 +73,8 @@ public class App : GUIApp
     internal AddPropertyError AddPropertyError { get; private set; }
     
     public bool CheckAddScriptStruct;
-    public bool AddScriptStructPassed;
+    // public bool AddScriptStructPassed;
+    internal string AddScriptStructFailReason { get; private set; } = "Not Called Yet";
     
     // public bool CheckCallBlueprint;
     public int CallBlueprintAttempts;
@@ -85,6 +86,9 @@ public class App : GUIApp
     internal IUObject? TestSpawnedActor { get; private set; }
 
     private bool CheckSpawnActor;
+    
+    public bool CheckAddUObjectClass;
+    internal string AddUObjectClassFailReason { get; private set; } = "Not Called Yet";
     
     public override string Name => "UE Toolkit Unit Testing";
 
@@ -297,17 +301,90 @@ public class App : GUIApp
     {
         if (!CheckAddScriptStruct)
         {
-            AddScriptStructPassed = Context.UnrealClasses.CreateScriptStruct("AgePanelSection", 0x30,
-            [
-                Context.UnrealClasses.CreateF32Param("X1", 0)!,
-                Context.UnrealClasses.CreateF32Param("X2", 4)!,
-                Context.UnrealClasses.CreateF32Param("Y1", 8)!,
-                Context.UnrealClasses.CreateF32Param("Y2", 0xc)!,
-                Context.UnrealClasses.CreateF32Param("Field28", 0x28)!
-            ], out _);
+            if (!Context.UnrealClasses.CreateScriptStruct(
+                "AgePanelSection", 0x30, x =>
+                {
+                    var name = "F" + x.NamePrivate;
+                    Context.UnrealClasses.AddF32Property(name, "X1", 0, out _);
+                    Context.UnrealClasses.AddI32Property(name, "X2", 4, out _);
+                    Context.UnrealClasses.AddI16Property(name, "Y1", 8, out _);
+                    Context.UnrealClasses.AddU32Property(name, "Y2", 0xc, out _);
+                    Context.UnrealClasses.AddF64Property(name, "Field28", 0x28, out _);
+                }, out var newStruct))
+            {
+                AddScriptStructFailReason = "CreateScriptStruct failed";
+                return false;
+            }
+            var properties = newStruct!.PropertyLink.ToList();
+            if (properties.Count != 5)
+            {
+                AddScriptStructFailReason = $"Got {properties.Count} instead of 5 properties";
+                return false;
+            }
+
+            var offsets = properties.Select(x => x.Offset_Internal).ToArray();
+            if (!offsets.SequenceEqual([0, 4, 8, 0xc, 0x28]))
+            {
+                AddScriptStructFailReason = $"Wrong offsets: expect [{string.Join(", ", offsets)}]";
+                return false;   
+            }
+
+            var propNames = properties.Select(x => x.NamePrivate).ToArray();
+            if (!propNames.SequenceEqual(["X1", "X2", "Y1", "Y2", "Field28"]))
+            {
+                AddScriptStructFailReason = $"Wrong field names: expect [{string.Join(", ", propNames)}]";
+                return false;   
+            }
+
+            var propTypes = properties.Select(x => x.ClassPrivate.Name).ToArray();
+            if (!propTypes.SequenceEqual(["FloatProperty", "IntProperty", "Int16Property", "UInt32Property", "DoubleProperty"]))
+            {
+                AddScriptStructFailReason = $"Wrong field types: expect [{string.Join(", ", propTypes)}]";
+                return false;                  
+            }
+
+            AddScriptStructFailReason = string.Empty;
             CheckAddScriptStruct = true;
         }
-        return AddScriptStructPassed;
+        return true;
+    }
+
+    private bool TestAddUObjectClass()
+    {
+        if (!CheckAddUObjectClass)
+        {
+            if (
+                !Context.UnrealClasses.GetClassInfoFromName("UBlueprintFunctionLibrary", out var blueprintLib) ||
+                !Context.UnrealClasses.GetClassInfoFromName("UObject", out var uobj)
+            )
+            {
+                AddUObjectClassFailReason = "Could not get UBlueprintFunctionLibrary or UObject class";
+                return false;
+            }
+            
+            if (!Context.UnrealClasses.CreateClass(
+                    "ToolkitTestClass",
+                    0x0,
+                    x => {},
+                    x => {},
+                    blueprintLib!,
+                    uobj!,
+                    out var testClass 
+                ))
+            {
+                AddUObjectClassFailReason = "Could not create class";
+                return false;
+            }
+            var newObject = Context.UnrealSpawning.SpawnObject("ToolkitTestClassInstance", testClass, null);
+            if (newObject == null)
+            {
+                AddUObjectClassFailReason = "Could not create instance of class";
+                return false;               
+            }
+            AddUObjectClassFailReason = string.Empty;
+            CheckAddUObjectClass = true;
+        }
+        return true;
     }
 
     public App(Context context) : base(context.GUIState)
@@ -332,6 +409,7 @@ public class App : GUIApp
                 if (!TestStructExtension(sizeOf)) return;
                 if (!TestAddProperties(sizeOf)) return;
                 if (!TestAddScriptStruct()) return;
+                if (!TestAddUObjectClass()) return;
             });
         }
         else
@@ -396,8 +474,8 @@ public class AddPropertiesTest(WeakReference<App> owner) : UnitTest(owner)
 public class AddScriptStruct(WeakReference<App> owner) : UnitTest(owner)
 {
     protected override string Name => "Add UScriptStruct";
-    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.AddScriptStructPassed;
-    protected override string Reason => "Failed...";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && string.IsNullOrEmpty(owner.AddScriptStructFailReason);
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddScriptStructFailReason : "N/A";
 }
 
 public class CallMethodProcessEvent(WeakReference<App> owner) : UnitTest(owner)
@@ -426,6 +504,13 @@ public class SpawnActorTest(WeakReference<App> owner) : UnitTest(owner)
         ? "Could not spawn actor" : "Could not get world";
 }
 
+public class AddUObjectClass(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Add UObject Class";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && string.IsNullOrEmpty(owner.AddScriptStructFailReason);
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddScriptStructFailReason : "N/A";
+}
+
 public class AppWindow : GUIWindow<App>
 {
     public override string Title => "Unreal Toolkit Unit Tests";
@@ -438,7 +523,7 @@ public class AppWindow : GUIWindow<App>
         Tests.AddRange([
             new ObjectLogging(Owner), new MemoryTest(Owner), new StructExtensionTest(Owner),
             new AddPropertiesTest(Owner), new AddScriptStruct(Owner), new CallMethodProcessEvent(Owner),
-            new GetCurrentWorld(Owner), new SpawnActorTest(Owner)
+            new GetCurrentWorld(Owner), new SpawnActorTest(Owner), new AddUObjectClass(Owner)
         ]);
     }
     
