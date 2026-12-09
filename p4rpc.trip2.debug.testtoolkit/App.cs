@@ -90,6 +90,9 @@ public class App : GUIApp
     public bool CheckAddUObjectClass;
     internal string AddUObjectClassFailReason { get; private set; } = "Not Called Yet";
     
+    public bool CheckAddBlueprintMethod;
+    internal string AddBlueprintMethodFailReason { get; private set; } = "Not Called Yet";
+    
     public override string Name => "UE Toolkit Unit Testing";
 
     
@@ -387,6 +390,35 @@ public class App : GUIApp
         return true;
     }
 
+    private delegate void SampleMethod(bool Param);
+
+    private void SampleMethodImpl(bool Param)
+    {
+        Log.Information($"{nameof(SampleMethod)}: Param is {Param}");
+    }
+    
+    private bool TestAddBlueprintMethod()
+    {
+        if (!CheckAddBlueprintMethod)
+        {
+            if (!Context.UnrealClasses.AddBlueprintMethod<SampleMethod>("USkeletalMesh", "ToolkitTestNewMethod",
+               x =>
+               {
+                   // Log.Information("TODO: PostConstruct for add blueprint method");
+                   Context.UnrealClasses.AddI8Parameter(x, "Param1", PropertyFuncParam.None);
+               },
+               SampleMethodImpl
+               ))
+            {
+                AddBlueprintMethodFailReason = "Could not create blueprint method";
+                return false;
+            }
+            AddBlueprintMethodFailReason = string.Empty;
+            CheckAddBlueprintMethod = true;
+        }
+        return true;
+    }
+
     public App(Context context) : base(context.GUIState)
     {
         Context = context;
@@ -410,6 +442,7 @@ public class App : GUIApp
                 if (!TestAddProperties(sizeOf)) return;
                 if (!TestAddScriptStruct()) return;
                 if (!TestAddUObjectClass()) return;
+                TestAddBlueprintMethod();
             });
         }
         else
@@ -511,6 +544,13 @@ public class AddUObjectClass(WeakReference<App> owner) : UnitTest(owner)
     protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddScriptStructFailReason : "N/A";
 }
 
+public class AddBlueprintMethod(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Add Blueprint Method";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && string.IsNullOrEmpty(owner.AddBlueprintMethodFailReason);
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddBlueprintMethodFailReason : "N/A";
+}
+
 public class AppWindow : GUIWindow<App>
 {
     public override string Title => "Unreal Toolkit Unit Tests";
@@ -523,7 +563,8 @@ public class AppWindow : GUIWindow<App>
         Tests.AddRange([
             new ObjectLogging(Owner), new MemoryTest(Owner), new StructExtensionTest(Owner),
             new AddPropertiesTest(Owner), new AddScriptStruct(Owner), new CallMethodProcessEvent(Owner),
-            new GetCurrentWorld(Owner), new SpawnActorTest(Owner), new AddUObjectClass(Owner)
+            new GetCurrentWorld(Owner), new SpawnActorTest(Owner), new AddUObjectClass(Owner),
+            new AddBlueprintMethod(Owner)
         ]);
     }
     
