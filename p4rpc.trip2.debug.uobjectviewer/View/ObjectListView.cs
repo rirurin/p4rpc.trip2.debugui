@@ -95,6 +95,7 @@ public class ObjectListView(PropertyListView? parent, nint baseAddress, IUClass 
                 ImGui.TableSetColumnIndex(2);
                 ImGui.Text(Function.DefinedIn);
                 ImGui.TableSetColumnIndex(3);
+                
                 if (ImGui.Button($"Open Function##{Function.Inner.Ptr:x}", ImGui.ImVec2ImVec2Nil()))
                 {
                     var AllocSize = Function.Inner.GetTotalParameterSize();
@@ -106,6 +107,7 @@ public class ObjectListView(PropertyListView? parent, nint baseAddress, IUClass 
                         new FunctionParamListView(window.GetCurrentView(), Allocation, CurrentObject, Function.Inner, 
                             window.UnrealFactory!, window.UnrealMemory!, window.UnrealClasses!));
                 }
+                ImGui.Text($"Flags = 0x{Function.Inner.FunctionFlags:x}, ParamCount = 0x{Function.Inner.ParamCount:x}, ParamSize = 0x{Function.Inner.ParamSize:x}, PropSize = 0x{Function.Inner.PropertiesSize:x}, ReturnOffset = 0x{Function.Inner.ReturnValueOffset:x}");
             }
             ImGui.EndTable();
         }
