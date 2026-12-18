@@ -105,6 +105,9 @@ public class App : GUIApp
     public int CheckLoadObjectAttempts;
     public float CheckLoadObjectTime;
     public LoadObjectByPathError CheckLoadObjectError { get; private set; } = LoadObjectByPathError.NotCalledYet;
+
+    public bool CheckAddUPackage;
+    public bool AddUPackagePassed;
     
     public override string Name => "UE Toolkit Unit Testing";
 
@@ -411,6 +414,8 @@ public class App : GUIApp
         return true;
     }
 
+    private const string UEToolkitPackage = "/Script/UEToolkit";
+
     private bool TestAddUObjectClass()
     {
         if (!CheckAddUObjectClass)
@@ -426,6 +431,7 @@ public class App : GUIApp
             }
             
             if (!Context.UnrealClasses.CreateClass(
+                    UEToolkitPackage,
                     "ToolkitObject",
                     0x0,
                     x => {},
@@ -524,8 +530,19 @@ public class App : GUIApp
                 AddBlueprintMethodFailReason = "Could not create blueprint method";
                 return false;
             }
+            
             AddBlueprintMethodFailReason = string.Empty;
             CheckAddBlueprintMethod = true;
+        }
+        return true;
+    }
+
+    private bool TestAddUPackage()
+    {
+        if (!CheckAddUPackage)
+        {
+            CheckAddUPackage = true;
+            AddUPackagePassed = Context.UnrealClasses.CreatePackage(UEToolkitPackage, out _);
         }
         return true;
     }
@@ -549,9 +566,11 @@ public class App : GUIApp
                 {
                     NativeMemory.Clear((void*)((nint)x.Self + sizeOf), EXTENSION_SIZE);
                 }
+
                 if (!TestStructExtension(sizeOf)) return;
                 if (!TestAddProperties(sizeOf)) return;
                 if (!TestAddScriptStruct()) return;
+                if (!TestAddUPackage()) return;
                 if (!TestAddUObjectClass()) return;
                 TestAddBlueprintMethod();
             });
@@ -670,6 +689,13 @@ public class LoadObjectByPath(WeakReference<App> owner) : UnitTest(owner)
         $"{owner.CheckLoadObjectError} (retry in {owner.CheckLoadObjectTime:F2} sec)" : "N/A";
 }
 
+public class AddUPackage(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Add UPackage";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.AddUPackagePassed;
+    protected override string Reason => "Failed to create UPackage";
+}
+
 public class AppWindow : GUIWindow<App>
 {
     public override string Title => "Unreal Toolkit Unit Tests";
@@ -683,7 +709,7 @@ public class AppWindow : GUIWindow<App>
             new ObjectLogging(Owner), new MemoryTest(Owner), new StructExtensionTest(Owner),
             new AddPropertiesTest(Owner), new AddScriptStruct(Owner), new CallMethodProcessEvent(Owner),
             new GetCurrentWorld(Owner), new SpawnActorTest(Owner), new AddUObjectClass(Owner),
-            new AddBlueprintMethod(Owner), new LoadObjectByPath(Owner),
+            new AddBlueprintMethod(Owner), new LoadObjectByPath(Owner), new AddUPackage(Owner),
         ]);
     }
     

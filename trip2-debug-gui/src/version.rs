@@ -1,1 +1,1 @@
-use riri_mod_tools_proc :: date_time ; pub static COMMIT_COUNT : usize = 26usize ; pub static COMMIT_HASH : & 'static str = "7e12f2ed20d38522de550eb488f0b4ba3c7f5173" ; pub static RELOADED_VERSION : & 'static str = "0.2.0" ; date_time ! (COMPILE_DATE) ;
+use riri_mod_tools_proc :: date_time ; pub static COMMIT_COUNT : usize = 29usize ; pub static COMMIT_HASH : & 'static str = "81fab6609ceef58ae63e5f7e51e44290be8ff69d" ; pub static RELOADED_VERSION : & 'static str = "0.3.0" ; date_time ! (COMPILE_DATE) ;

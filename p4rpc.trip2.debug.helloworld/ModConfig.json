@@ -2,7 +2,7 @@
   "ModId": "p4rpc.trip2.debug.helloworld",
   "ModName": "[trip2] Debug UI - Hello World",
   "ModAuthor": "Rirurin",
-  "ModVersion": "0.2.0",
+  "ModVersion": "0.3.0",
   "ModDescription": "Sample Window",
   "ModDll": "p4rpc.trip2.debug.helloworld.dll",
   "ModIcon": "Preview.png",
@@ -80,6 +80,7 @@
   "OptionalDependencies": [],
   "SupportedAppId": [
     "chronos-win64-shipping.exe",
+    "denshattack_proto-win64-shipping.exe",
     "game-win64-shipping.exe",
     "iostoretest_50-win64-shipping.exe",
     "iostoretest_51-win64-shipping.exe",
@@ -89,6 +90,7 @@
     "iostoretest_55-win64-shipping.exe",
     "iostoretest_56-win64-shipping.exe",
     "iostoretest_57-win64-shipping.exe",
+    "iris-win64-shipping.exe",
     "p3r.exe",
     "p4r.exe",
     "sandfall-win64-shipping.exe"

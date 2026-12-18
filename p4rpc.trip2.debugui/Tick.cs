@@ -85,89 +85,18 @@ public class Tick
             Program.Tick(deltaTime);
     }
     
-
     private static void NewFrameInactive() => Trip2DebugGui.new_frame_ui();
-
-    private byte UGameEngine_TickImpl(nint self, float DeltaSeconds, byte bIdleMode)
+    
+    private void NewGUIFrame(float DeltaSeconds)
     {
         if (Trip2DebugGui.check_imgui_running() != 0) NewFrameActive(DeltaSeconds);
         else NewFrameInactive();
-        return _UGameEngine_Tick.Hook!.OriginalFunction(self, DeltaSeconds, bIdleMode);
-    }
-
-    private bool TryGetTargetYaml(out string result)
-    {
-        result = Path.Join(
-            Context.ModLoader.GetDirectoryForModId(Context.ModConfig.ModId), "Project", Context.ModConfig.ModId, "Offsets", $"{Project.Instance.AppId}.yaml");
-        if (File.Exists(result)) return true;
-        var engineFile =
-            $"UE{Context.UnrealEssentials.GetEngineVersion()["++UE5+Release-".Length..].Replace('.', '_')}.yaml";
-        result = Path.Join(
-            Context.ModLoader.GetDirectoryForModId(Context.ModConfig.ModId), "Project", Context.ModConfig.ModId, "Offsets", engineFile); 
-        return File.Exists(result);
-    }
-
-    private bool TryGetGameEngineTickOffset(string path, out int offset)
-    {
-        offset = 0;
-        var reader = new YamlStream();
-        var stream = File.ReadAllText(path);
-        if (string.IsNullOrEmpty(stream)) return false;
-        reader.Load(new StringReader(stream));
-        var root = reader.Documents[0].RootNode.Cast<YamlMappingNode>() 
-                   ?? throw new Exception("Expected a mapping at the top-level");
-        foreach (var (keyNode, valueNode) in root.Children)
-        {
-            var key = keyNode.Cast<YamlScalarNode>() ?? throw new Exception("Expected field key to be scalar");
-            var value = valueNode.Cast<YamlScalarNode>() ?? throw new Exception("Expected field value to be scalar");
-            if (key.Value == "UGameEngine_Tick")
-            {
-                offset = int.Parse(value.Value![2..], NumberStyles.HexNumber);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private unsafe void OnObjectLoadedTest(ToolkitUObject<UObjectBase> obj)
-    {
-        if (!Context.UnrealClasses.GetClassInfoFromName("UGameEngine", out var gameEngine))
-        {
-            Log.Error("Could not retrieve class information for UGameEngine, can not hook UI!");
-            Context.UnrealObjects.OnObjectLoaded -= OnObjectLoadedTest;
-            return;
-        }
-
-        if (gameEngine!.ClassDefaultObject == null) return;
-        var funcPtr = *(nint*)(gameEngine!.ClassDefaultObject.VTable + TickOffset);
-        Log.Information($"Found UGameEngine::Tick at 0x{funcPtr:x}");
-        Context.SharedScans.Broadcast<UGameEngine_Tick>(funcPtr);
-        Context.UnrealObjects.OnObjectLoaded -= OnObjectLoadedTest;
-    }
-
-    private int TickOffset = -1;
-
-    private bool SetTickOffset()
-    {
-        if (!TryGetTargetYaml(out var yamlPath))
-        {
-            Log.Error($"Missing YAML for the engine version! ({Context.UnrealEssentials.GetEngineVersion()})");
-            return false;
-        }
-        if (!TryGetGameEngineTickOffset(yamlPath, out TickOffset))
-        {
-            Log.Error("Could not find UGameEngine::Tick in engine YAML!");
-            return false;
-        }
-        return true;
     }
 
     public Tick(Context context, GuiState guiState)
     {
         Context = context;
         GuiState = guiState;
-        _UGameEngine_Tick = new(UGameEngine_TickImpl);
-        if (SetTickOffset())
-            Context.UnrealObjects.OnObjectLoaded += OnObjectLoadedTest;
+        Context.UnrealState.OnGameEngineTick += (_, delta, _) => NewGUIFrame(delta);
     }
 }

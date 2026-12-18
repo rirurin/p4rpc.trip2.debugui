@@ -61,4 +61,6 @@ Global
 		{5515F8F8-56B3-4361-B7B8-B0A72B0A54F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5515F8F8-56B3-4361-B7B8-B0A72B0A54F1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+	EndGlobalSection
 EndGlobal

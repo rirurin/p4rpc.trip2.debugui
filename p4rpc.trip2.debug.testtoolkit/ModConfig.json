@@ -100,6 +100,7 @@
   "OptionalDependencies": [],
   "SupportedAppId": [
     "chronos-win64-shipping.exe",
+    "denshattack_proto-win64-shipping.exe",
     "game-win64-shipping.exe",
     "iostoretest_50-win64-shipping.exe",
     "iostoretest_51-win64-shipping.exe",
@@ -109,6 +110,7 @@
     "iostoretest_55-win64-shipping.exe",
     "iostoretest_56-win64-shipping.exe",
     "iostoretest_57-win64-shipping.exe",
+    "iris-win64-shipping.exe",
     "p3r.exe",
     "p4r.exe",
     "sandfall-win64-shipping.exe"

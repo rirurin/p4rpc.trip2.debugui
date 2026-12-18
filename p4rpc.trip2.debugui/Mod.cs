@@ -42,7 +42,8 @@ public class Mod : ModBase, IExports
             YamlScans.GetDependency<ISharedScans>(),
             YamlScans.GetDependency<IUnrealEssentials>(),
             YamlScans.GetDependency<IUnrealObjects>(),
-            YamlScans.GetDependency<IUnrealClasses>()
+            YamlScans.GetDependency<IUnrealClasses>(),
+            YamlScans.GetDependency<IUnrealState>()
         );
         Trip2DebugGui.Initialize(_context, _configuration);
         _guiState = new();
