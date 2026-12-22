@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0
+
+### p4rpc.trip2.debugui
+- Use UE Toolkit's UGameEngine::Tick action to update the GUI
+- Updated riri.yamlscans.ReloadedII to 1.3.1
+- Updated UE Toolkit to 1.11.0
+
+### p4rpc.trip2.debug.helloworld
+- Updated riri.yamlscans.ReloadedII to 1.3.1
+
+### p4rpc.trip2.debug.reloadedconsole
+- Updated riri.yamlscans.ReloadedII to 1.3.1
+
+### p4rpc.trip2.debug.testtoolkit
+- Added tests for adding a UObject class, a new blueprint method and a new package
+- Updated UE Toolkit to 1.11.0
+
+### p4rpc.trip2.debug.uobjectviewer
+- Show property flags for functions and struct properties
+- Updated riri.yamlscans.ReloadedII to 1.3.1
+- Updated UE Toolkit to 1.11.0
+
 ## 0.2.0
 
 ### p4rpc.trip2.debugui
