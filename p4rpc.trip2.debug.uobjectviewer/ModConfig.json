@@ -103,7 +103,10 @@
     "iris-win64-shipping.exe",
     "p3r.exe",
     "p4r.exe",
-    "sandfall-win64-shipping.exe"
+    "record-win64-shipping.exe",
+    "sandfall-win64-shipping.exe",
+    "smt5v-win64-shipping.exe",
+    "sonicracingcrossworldssteam.exe"
   ],
   "ProjectUrl": ""
 }
