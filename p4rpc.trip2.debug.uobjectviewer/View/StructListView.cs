@@ -118,7 +118,8 @@ public class StructListViewBase<TUStruct>(PropertyListView? parent, nint baseAdd
         new("Type", _ => 0),
         new("Name", _ => 0),
         new("Offset", _ => 80),
-        new("Value", _ => 400),
+        new("Value", _ => 300),
+        new("Flags", _ => 100),
     ];
 
     protected virtual List<IFProperty> GetPropertyList(App owner)
@@ -154,7 +155,11 @@ public class StructListViewBase<TUStruct>(PropertyListView? parent, nint baseAdd
                 ImGui.TableSetupColumn(Column.Name, (int)columnFlags, Column.GetWidth(regionAvailable), (uint)Index);
             ImGui.TableHeadersRow();
             foreach (var Property in PropertyList)
+            {
                 new StructPropertyViewer(BaseAddress, Property).Draw(owner, window);
+                ImGui.TableSetColumnIndex(4);
+                ImGui.Text($"0x{(int)Property.PropertyFlags:x}");
+            }
             ImGui.EndTable();
         }
     }

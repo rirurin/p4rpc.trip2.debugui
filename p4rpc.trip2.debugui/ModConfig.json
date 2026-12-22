@@ -2,7 +2,7 @@
   "ModId": "p4rpc.trip2.debugui",
   "ModName": "[trip2] ImGui Debug UI",
   "ModAuthor": "Rirurin",
-  "ModVersion": "0.2.0",
+  "ModVersion": "0.3.0",
   "ModDescription": "Hosts a debug GUI window using ImGui",
   "ModDll": "p4rpc.trip2.debugui.dll",
   "ModIcon": "Preview.png",
@@ -57,6 +57,15 @@
           },
           "ReleaseMetadataName": "SharedScans.Reloaded.ReleaseMetadata.json"
         },
+        "UE.Toolkit.Reloaded": {
+          "Config": {
+            "UserName": "RyoTune",
+            "RepositoryName": "UE.Toolkit",
+            "UseReleaseTag": false,
+            "AssetFileName": "Mod.zip"
+          },
+          "ReleaseMetadataName": "UE.Toolkit.Reloaded.ReleaseMetadata.json"
+        },
         "UnrealEssentials": {
           "Config": {
             "UserName": "AnimatedSwine37",
@@ -75,11 +84,13 @@
     "reloaded.sharedlib.hooks",
     "riri.modruntime",
     "SharedScans.Reloaded",
+    "UE.Toolkit.Reloaded",
     "UnrealEssentials"
   ],
   "OptionalDependencies": [],
   "SupportedAppId": [
     "chronos-win64-shipping.exe",
+    "denshattack_proto-win64-shipping.exe",
     "game-win64-shipping.exe",
     "iostoretest_50-win64-shipping.exe",
     "iostoretest_51-win64-shipping.exe",
@@ -89,9 +100,13 @@
     "iostoretest_55-win64-shipping.exe",
     "iostoretest_56-win64-shipping.exe",
     "iostoretest_57-win64-shipping.exe",
+    "iris-win64-shipping.exe",
     "p3r.exe",
     "p4r.exe",
-    "sandfall-win64-shipping.exe"
+    "record-win64-shipping.exe",
+    "sandfall-win64-shipping.exe",
+    "smt5v-win64-shipping.exe",
+    "sonicracingcrossworldssteam.exe"
   ],
   "ProjectUrl": ""
 }

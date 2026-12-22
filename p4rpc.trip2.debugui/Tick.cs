@@ -1,8 +1,13 @@
-﻿using System.Runtime.InteropServices;
-using p4rpc.trip2.debugui.Interfaces;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Reloaded.Hooks.Definitions.X64;
+using riri.yamlscans;
 using riri.yamlscans.ReloadedII;
 using RyoTune.Reloaded;
+using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
+using UE.Toolkit.Interfaces;
+using YamlDotNet.RepresentationModel;
 
 namespace p4rpc.trip2.debugui;
 
@@ -10,12 +15,12 @@ public class Tick
 {
     private Context Context;
     private GuiState GuiState;
-    private SHFunction2<FEngineLoop_Tick> _FEngineLoop_Tick;
+    private SHFunction2<UGameEngine_Tick> _UGameEngine_Tick;
     
     [Function(CallingConventions.Microsoft)]
-    private delegate byte FEngineLoop_Tick(nint self);
+    private delegate byte UGameEngine_Tick(nint self, float DeltaSeconds, byte bIdleMode);
 
-    private void NewFrameActive()
+    private void NewFrameActive(float deltaTime)
     {
         InteropState Interop;
         List<WindowState> WindowStatesList = [];
@@ -75,25 +80,23 @@ public class Tick
                 }
             }   
         }
-        var dt = Trip2DebugGui.get_deltatime();
+
         foreach (var Program in GuiState.Programs.Values)
-            Program.Tick(dt);
+            Program.Tick(deltaTime);
     }
     
-
     private static void NewFrameInactive() => Trip2DebugGui.new_frame_ui();
-
-    private byte FEngineLoop_TickImpl(nint self)
+    
+    private void NewGUIFrame(float DeltaSeconds)
     {
-        if (Trip2DebugGui.check_imgui_running() != 0) NewFrameActive();
+        if (Trip2DebugGui.check_imgui_running() != 0) NewFrameActive(DeltaSeconds);
         else NewFrameInactive();
-        return _FEngineLoop_Tick.Hook!.OriginalFunction(self);
     }
 
     public Tick(Context context, GuiState guiState)
     {
         Context = context;
         GuiState = guiState;
-        _FEngineLoop_Tick = new(FEngineLoop_TickImpl);
+        Context.UnrealState.OnGameEngineTick += (_, delta, _) => NewGUIFrame(delta);
     }
 }

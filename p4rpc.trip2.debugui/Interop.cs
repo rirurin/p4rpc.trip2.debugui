@@ -79,9 +79,6 @@ public static unsafe class Trip2DebugGui
     
     [DllImport(__DllName, EntryPoint = "check_imgui_running", CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
     internal static extern byte check_imgui_running();
-    
-    [DllImport(__DllName, EntryPoint = "get_deltatime", CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
-    internal static extern float get_deltatime();
 
     [DllImport(__DllName, EntryPoint = "set_draw_window", CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
     internal static extern void set_draw_window(delegate* unmanaged[Stdcall]<ulong, void> callback);

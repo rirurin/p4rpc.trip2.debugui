@@ -7,6 +7,7 @@ using ImGui = imgui::p4rpc.trip2.ImGui.ImGui;
 using p4rpc.trip2.debugui.Interfaces;
 using RyoTune.Reloaded;
 using UE.Toolkit.Core.Types.Interfaces;
+using UE.Toolkit.Core.Types.Unreal.Common.FunctionDecl;
 using UE.Toolkit.Core.Types.Unreal.Common.FunctionParam;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
@@ -55,6 +56,14 @@ public enum CallMethodError
     ParameterTypeMismatch,
 }
 
+public enum LoadObjectByPathError
+{
+    None,
+    FailedToLoad,
+    NotCalledYet,
+    FilePathNotSpecified
+}
+
 public class App : GUIApp
 {
     internal Context Context { get; private init; }
@@ -73,7 +82,8 @@ public class App : GUIApp
     internal AddPropertyError AddPropertyError { get; private set; }
     
     public bool CheckAddScriptStruct;
-    public bool AddScriptStructPassed;
+    // public bool AddScriptStructPassed;
+    internal string AddScriptStructFailReason { get; private set; } = "Not Called Yet";
     
     // public bool CheckCallBlueprint;
     public int CallBlueprintAttempts;
@@ -85,6 +95,19 @@ public class App : GUIApp
     internal IUObject? TestSpawnedActor { get; private set; }
 
     private bool CheckSpawnActor;
+    
+    public bool CheckAddUObjectClass;
+    internal string AddUObjectClassFailReason { get; private set; } = "Not Called Yet";
+    
+    public bool CheckAddBlueprintMethod;
+    internal string AddBlueprintMethodFailReason { get; private set; } = "Not Called Yet";
+
+    public int CheckLoadObjectAttempts;
+    public float CheckLoadObjectTime;
+    public LoadObjectByPathError CheckLoadObjectError { get; private set; } = LoadObjectByPathError.NotCalledYet;
+
+    public bool CheckAddUPackage;
+    public bool AddUPackagePassed;
     
     public override string Name => "UE Toolkit Unit Testing";
 
@@ -188,7 +211,36 @@ public class App : GUIApp
             }
         }
         else CallBlueprintTime -= DeltaTime;
+
+        if (CheckLoadObjectTime <= 0 && CheckLoadObjectError is not (LoadObjectByPathError.None or LoadObjectByPathError.FilePathNotSpecified))
+        {
+            CheckLoadObjectTime = 1 << CheckLoadObjectAttempts;
+            CheckLoadObjectAttempts++;
+            var path = GetLoadObjectPath();
+            if (path == null) CheckLoadObjectError = LoadObjectByPathError.FilePathNotSpecified;
+            else
+            {
+                var uobj = Context.UnrealSpawning.LoadObject(path);
+                CheckLoadObjectError = uobj != null ? LoadObjectByPathError.None : LoadObjectByPathError.FailedToLoad;   
+            }
+            
+        } else CheckLoadObjectTime -= DeltaTime;
     }
+
+    private string? GetLoadObjectPath()
+        => AppId switch
+        {
+            "iostoretest_50-win64-shipping.exe" or 
+            "iostoretest_51-win64-shipping.exe" or 
+            "iostoretest_52-win64-shipping.exe" or 
+            "iostoretest_53-win64-shipping.exe" or 
+            "iostoretest_54-win64-shipping.exe" or 
+            "iostoretest_55-win64-shipping.exe" or 
+            "iostoretest_56-win64-shipping.exe" or 
+            "iostoretest_57-win64-shipping.exe" => 
+                "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+            _ => null
+        };
 
     private IUObject? GetSkeletalMeshObject()
     {
@@ -293,21 +345,206 @@ public class App : GUIApp
         return true;
     }
 
+    [StructLayout(LayoutKind.Explicit, Size = 0x30)]
+    private struct FAgePanelSection
+    {
+        [FieldOffset(0x0)] public float X1;
+        [FieldOffset(0x4)] public int X2;
+        [FieldOffset(0x8)] public short Y1;
+        [FieldOffset(0xc)] public uint Y2;
+        [FieldOffset(0x28)] public double Field28;
+    }
+
     private bool TestAddScriptStruct()
     {
         if (!CheckAddScriptStruct)
         {
-            AddScriptStructPassed = Context.UnrealClasses.CreateScriptStruct("AgePanelSection", 0x30,
-            [
-                Context.UnrealClasses.CreateF32Param("X1", 0)!,
-                Context.UnrealClasses.CreateF32Param("X2", 4)!,
-                Context.UnrealClasses.CreateF32Param("Y1", 8)!,
-                Context.UnrealClasses.CreateF32Param("Y2", 0xc)!,
-                Context.UnrealClasses.CreateF32Param("Field28", 0x28)!
-            ], out _);
+            if (!Context.UnrealClasses.CreateScriptStruct<FAgePanelSection>(out var newStruct))
+            {
+                AddScriptStructFailReason = "CreateScriptStruct failed";
+                return false;   
+            }
+            /*
+            if (!Context.UnrealClasses.CreateScriptStruct(
+                "AgePanelSection", 0x30, x =>
+                {
+                    var name = "F" + x.NamePrivate;
+                    Context.UnrealClasses.AddF32Property(name, "X1", 0, out _);
+                    Context.UnrealClasses.AddI32Property(name, "X2", 4, out _);
+                    Context.UnrealClasses.AddI16Property(name, "Y1", 8, out _);
+                    Context.UnrealClasses.AddU32Property(name, "Y2", 0xc, out _);
+                    Context.UnrealClasses.AddF64Property(name, "Field28", 0x28, out _);
+                }, out var newStruct))
+            {
+                AddScriptStructFailReason = "CreateScriptStruct failed";
+                return false;
+            }
+            */
+            var properties = newStruct!.PropertyLink.ToList();
+            if (properties.Count != 5)
+            {
+                AddScriptStructFailReason = $"Got {properties.Count} instead of 5 properties";
+                return false;
+            }
+
+            var offsets = properties.Select(x => x.Offset_Internal).ToArray();
+            if (!offsets.SequenceEqual([0, 4, 8, 0xc, 0x28]))
+            {
+                AddScriptStructFailReason = $"Wrong offsets: expect [{string.Join(", ", offsets)}]";
+                return false;   
+            }
+
+            var propNames = properties.Select(x => x.NamePrivate).ToArray();
+            if (!propNames.SequenceEqual(["X1", "X2", "Y1", "Y2", "Field28"]))
+            {
+                AddScriptStructFailReason = $"Wrong field names: expect [{string.Join(", ", propNames)}]";
+                return false;   
+            }
+
+            var propTypes = properties.Select(x => x.ClassPrivate.Name).ToArray();
+            if (!propTypes.SequenceEqual(["FloatProperty", "IntProperty", "Int16Property", "UInt32Property", "DoubleProperty"]))
+            {
+                AddScriptStructFailReason = $"Wrong field types: expect [{string.Join(", ", propTypes)}]";
+                return false;                  
+            }
+
+            AddScriptStructFailReason = string.Empty;
             CheckAddScriptStruct = true;
         }
-        return AddScriptStructPassed;
+        return true;
+    }
+
+    private const string UEToolkitPackage = "/Script/UEToolkit";
+
+    private bool TestAddUObjectClass()
+    {
+        if (!CheckAddUObjectClass)
+        {
+            // UObject
+            if (
+                !Context.UnrealClasses.GetClassInfoFromName("UBlueprintFunctionLibrary", out var blueprintLib) ||
+                !Context.UnrealClasses.GetClassInfoFromName("UObject", out var uobj)
+            )
+            {
+                AddUObjectClassFailReason = "Could not get UBlueprintFunctionLibrary or UObject class";
+                return false;
+            }
+            
+            if (!Context.UnrealClasses.CreateClass(
+                    UEToolkitPackage,
+                    "ToolkitObject",
+                    0x0,
+                    x => {},
+                    x => {},
+                    blueprintLib!,
+                    uobj!,
+                    out var testObjectClass 
+                ))
+            {
+                AddUObjectClassFailReason = "Could not create UObject based class";
+                return false;
+            }
+            var newObject = Context.UnrealSpawning.SpawnObject("ToolkitObjectInstance", testObjectClass!, null);
+            if (newObject == null)
+            {
+                AddUObjectClassFailReason = $"Could not create instance of {testObjectClass!.NamePrivate}";
+                return false;               
+            }
+ 
+            /*
+            // AActor
+            if (!Context.UnrealClasses.GetClassInfoFromName("AActor", out var actorClass))
+            {
+                AddUObjectClassFailReason = "Could not get AActor class";
+                return false;
+            }
+            
+            if (!Context.UnrealClasses.CreateClass(
+                    "ToolkitActor",
+                    0x0,
+                    x => {},
+                    x => {},
+                    actorClass!,
+                    uobj!,
+                    out var testActorClass 
+                ))
+            {
+                AddUObjectClassFailReason = "Could not create AActor based class";
+                return false;
+            }
+
+            if (!Context.UnrealState.GetCurrentPlayWorld(out var world))
+            {
+                AddUObjectClassFailReason = "Could not get world for Actor based class";
+                return false;               
+            }
+            var newActor = Context.UnrealSpawning.SpawnActor("ToolkitActorInstance", testActorClass!, world!);
+            if (newActor == null)
+            {
+                AddUObjectClassFailReason = $"Could not create instance of {testActorClass!.NamePrivate}";
+                return false;               
+            }
+            */
+            
+            AddUObjectClassFailReason = string.Empty;
+            CheckAddUObjectClass = true;
+        }
+        return true;
+    }
+
+    [UFunction(PropertyFunction.Pure | PropertyFunction.Static)]
+    private void SampleMethod(byte Param1, float Param2, short Param3, double Param4)
+    {
+        Log.Information($"{nameof(SampleMethod)} parameters are ({Param1}, {Param2}, {Param3}, {Param4})");
+    }
+
+    [UFunction(PropertyFunction.Pure | PropertyFunction.Static)]
+    private float Multiply(float a, float b) => a * b;
+    
+    [UFunction(PropertyFunction.Pure | PropertyFunction.Static)]
+    private bool IsSumMultipleOfFive(float a, float b, ref float result)
+    {
+        result = a + b;
+        return result % 5 == 0;
+    }
+
+    [UFunction(PropertyFunction.Pure)]
+    private bool CheckLengthOfObjectName(IUObject uobj, int Length)
+        => uobj.NamePrivate.ToString().Length == Length;
+
+    /*
+    [UFunction(PropertyFunction.Pure)]
+    private unsafe bool CheckLengthOfObjectName(UStaticMesh* ptr, int Length)
+    {
+        var uobj = Context.UnrealFactory.CreateUObject((nint)ptr);
+        return uobj.NamePrivate.ToString().Length == Length;
+    }
+    */
+
+    private bool TestAddBlueprintMethod()
+    {
+        if (!CheckAddBlueprintMethod)
+        {
+            if (!Context.UnrealClasses.AddBlueprintMethod("USkeletalMesh", CheckLengthOfObjectName))
+            {
+                AddBlueprintMethodFailReason = "Could not create blueprint method";
+                return false;
+            }
+            
+            AddBlueprintMethodFailReason = string.Empty;
+            CheckAddBlueprintMethod = true;
+        }
+        return true;
+    }
+
+    private bool TestAddUPackage()
+    {
+        if (!CheckAddUPackage)
+        {
+            CheckAddUPackage = true;
+            AddUPackagePassed = Context.UnrealClasses.CreatePackage(UEToolkitPackage, out _);
+        }
+        return true;
     }
 
     public App(Context context) : base(context.GUIState)
@@ -329,9 +566,13 @@ public class App : GUIApp
                 {
                     NativeMemory.Clear((void*)((nint)x.Self + sizeOf), EXTENSION_SIZE);
                 }
+
                 if (!TestStructExtension(sizeOf)) return;
                 if (!TestAddProperties(sizeOf)) return;
                 if (!TestAddScriptStruct()) return;
+                if (!TestAddUPackage()) return;
+                if (!TestAddUObjectClass()) return;
+                TestAddBlueprintMethod();
             });
         }
         else
@@ -396,8 +637,8 @@ public class AddPropertiesTest(WeakReference<App> owner) : UnitTest(owner)
 public class AddScriptStruct(WeakReference<App> owner) : UnitTest(owner)
 {
     protected override string Name => "Add UScriptStruct";
-    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.AddScriptStructPassed;
-    protected override string Reason => "Failed...";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && string.IsNullOrEmpty(owner.AddScriptStructFailReason);
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddScriptStructFailReason : "N/A";
 }
 
 public class CallMethodProcessEvent(WeakReference<App> owner) : UnitTest(owner)
@@ -426,6 +667,35 @@ public class SpawnActorTest(WeakReference<App> owner) : UnitTest(owner)
         ? "Could not spawn actor" : "Could not get world";
 }
 
+public class AddUObjectClass(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Add UObject Class";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && string.IsNullOrEmpty(owner.AddScriptStructFailReason);
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddScriptStructFailReason : "N/A";
+}
+
+public class AddBlueprintMethod(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Add Blueprint Method";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && string.IsNullOrEmpty(owner.AddBlueprintMethodFailReason);
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? owner.AddBlueprintMethodFailReason : "N/A";
+}
+
+public class LoadObjectByPath(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Load Object By Path";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.CheckLoadObjectError == LoadObjectByPathError.None;
+    protected override string Reason => Owner.TryGetTarget(out var owner) ? 
+        $"{owner.CheckLoadObjectError} (retry in {owner.CheckLoadObjectTime:F2} sec)" : "N/A";
+}
+
+public class AddUPackage(WeakReference<App> owner) : UnitTest(owner)
+{
+    protected override string Name => "Add UPackage";
+    protected override bool Passed => Owner.TryGetTarget(out var owner) && owner.AddUPackagePassed;
+    protected override string Reason => "Failed to create UPackage";
+}
+
 public class AppWindow : GUIWindow<App>
 {
     public override string Title => "Unreal Toolkit Unit Tests";
@@ -438,7 +708,8 @@ public class AppWindow : GUIWindow<App>
         Tests.AddRange([
             new ObjectLogging(Owner), new MemoryTest(Owner), new StructExtensionTest(Owner),
             new AddPropertiesTest(Owner), new AddScriptStruct(Owner), new CallMethodProcessEvent(Owner),
-            new GetCurrentWorld(Owner), new SpawnActorTest(Owner)
+            new GetCurrentWorld(Owner), new SpawnActorTest(Owner), new AddUObjectClass(Owner),
+            new AddBlueprintMethod(Owner), new LoadObjectByPath(Owner), new AddUPackage(Owner),
         ]);
     }
     
